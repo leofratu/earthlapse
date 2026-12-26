@@ -71,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--months", default="auto", help="months of each year to use, e.g. 1-3 or jan-mar (default: the 3 clearest)")
     t.add_argument("--out", type=_path, help="output file: .gif (default), .webp or .mp4")
     t.add_argument("--width", type=int, default=720, help="output width in pixels (default 720)")
+    t.add_argument("--seconds", type=float, help="seconds per year, with an extra pause on the last year")
     t.add_argument("--frames-dir", type=_path, help="also save every year as a full-size PNG in this folder")
     t.add_argument(
         "--sheet", type=_path, metavar="FILE", help="also save every year side by side in one .jpg or .png (for AI agents)"
@@ -126,6 +127,9 @@ def run_timelapse(args: argparse.Namespace) -> int:
         raise ValueError(f"--out must end in {', '.join(FORMATS)}")
     if args.width < 64:
         raise ValueError("--width must be at least 64 pixels")
+    # Fit both one frame at 30 fps and GIF's 16-bit centisecond delay including the final pause.
+    if args.seconds is not None and not 1 / 30 <= args.seconds <= 653.95:
+        raise ValueError("--seconds must be between 1/30 and 653.95 seconds")
     if args.sheet is not None and args.sheet.suffix.lower() not in (".jpg", ".jpeg", ".png"):
         raise ValueError("--sheet must end in .jpg or .png")
 
@@ -138,6 +142,7 @@ def run_timelapse(args: argparse.Namespace) -> int:
             log,
             out=args.out,
             width=args.width,
+            seconds=args.seconds,
             max_passes=args.max_passes,
             frames_dir=args.frames_dir,
             water=args.water,

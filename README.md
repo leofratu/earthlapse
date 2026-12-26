@@ -143,6 +143,7 @@ earthlapse timelapse --bbox 73.02,18.95,73.12,19.03 --months 1-4  # an exact box
 | `--size` | Side of the square area, like `8km`. Default: fits the place's outline, between 4 and 25 km, or 6 km around `--center`. |
 | `--out` | `.gif` (default, kept under 3 MB), `.webp` (full size, small) or `.mp4` (crossfades, for social media). |
 | `--width` | Width of the animation in pixels. Default: 720. |
+| `--seconds` | Seconds per year, for example `--seconds 1.5`. Defaults to 0.8 for GIF and WebP, 0.9 for MP4. The last year stays longer. |
 | `--frames-dir` | Also save every year as a full-size PNG. |
 | `--sheet` | Also save every year side by side in one picture (`.jpg` or `.png`). |
 | `--no-watermark` | Leave out the small "earthlapse" at the right of the bar above each picture. The data credit stays. |

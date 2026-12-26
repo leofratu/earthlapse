@@ -242,6 +242,7 @@ def make_timelapse(
     progress: Progress | None = None,
     water: bool = False,
     watermark: bool = True,
+    seconds: float | None = None,
 ) -> Result:
     """Download, blend and draw every year of the plan, then save the animation.
 
@@ -299,7 +300,7 @@ def make_timelapse(
         out = folder / f"{slugify(label)}_{usable[0].year}-{usable[-1].year}{ext}"
     if out.parent != Path():
         out.parent.mkdir(parents=True, exist_ok=True)
-    written = save_animation(rendered, out)
+    written = save_animation(rendered, out, seconds=seconds)
     if progress is not None:
         progress.step()
     return Result(

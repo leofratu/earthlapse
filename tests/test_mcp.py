@@ -248,7 +248,7 @@ def test_leaving_the_name_out_is_its_own_job_and_reaches_every_picture(downloads
 def shrunk_gif(monkeypatch, size_bytes):
     """Make the GIF writer shrink the frames to 400 px and leave a file of this size."""
 
-    def save(frames, path):
+    def save(frames, path, *, seconds):
         path.write_bytes(b"\0" * size_bytes)
         return 400
 

@@ -254,7 +254,9 @@ def year_strip(font: ImageFont.FreeTypeFont | ImageFont.ImageFont) -> int:
 # --- writers --------------------------------------------------------------------------------------
 
 
-def frame_durations(count: int, each_ms: int = 800, last_ms: int = 2200) -> list[int]:
+def frame_durations(count: int, each_ms: int = 800, last_ms: int | None = None) -> list[int]:
+    if last_ms is None:
+        last_ms = each_ms + 1400
     return [each_ms] * (count - 1) + [last_ms]
 
 
@@ -276,12 +278,12 @@ def _gif_tries():
         yield scale, 64
 
 
-def save_gif(frames: list[Image.Image], path: Path, max_bytes: int = GIF_MAX_BYTES) -> int:
+def save_gif(frames: list[Image.Image], path: Path, max_bytes: int = GIF_MAX_BYTES, *, each_ms: int = 800) -> int:
     """GIF under max_bytes: fewer colours first, then smaller frames, until it fits.
     Satellite pictures are full of fine texture that GIF compresses badly: ten 720 px frames come
     to about 5 MB, so long timelapses end up near 600 px. Only below GIF_MIN_WIDTH does it give up
     and keep its last try. Returns the width it settled on."""
-    durations = frame_durations(len(frames))
+    durations = frame_durations(len(frames), each_ms)
     written = 0
     for scale, colors in _gif_tries():
         if written and round(frames[0].width * scale) < GIF_MIN_WIDTH:
@@ -296,8 +298,9 @@ def save_gif(frames: list[Image.Image], path: Path, max_bytes: int = GIF_MAX_BYT
     return written
 
 
-def save_webp(frames: list[Image.Image], path: Path) -> None:
-    frames[0].save(path, save_all=True, append_images=frames[1:], duration=frame_durations(len(frames)), loop=0, quality=82, method=4)
+def save_webp(frames: list[Image.Image], path: Path, *, each_ms: int = 800) -> None:
+    durations = frame_durations(len(frames), each_ms)
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=durations, loop=0, quality=82, method=4)
 
 
 def save_mp4(frames: list[Image.Image], path: Path, fps: int = 30, hold_s: float = 0.9, fade_s: float = 0.5, last_hold_s: float = 2.5) -> None:
@@ -330,15 +333,17 @@ def save_mp4(frames: list[Image.Image], path: Path, fps: int = 30, hold_s: float
     writer.close()
 
 
-def save_animation(frames: list[Image.Image], path: Path) -> int:
+def save_animation(frames: list[Image.Image], path: Path, *, seconds: float | None = None) -> int:
     """Write the frames in the format the file name asks for. Returns the width actually written."""
     suffix = path.suffix.lower()
+    each_ms = 800 if seconds is None else round(seconds * 1000)
     if suffix == ".gif":
-        return save_gif(frames, path)
+        return save_gif(frames, path, each_ms=each_ms)
     if suffix == ".webp":
-        save_webp(frames, path)
+        save_webp(frames, path, each_ms=each_ms)
     elif suffix == ".mp4":
-        save_mp4(frames, path)
+        hold = 0.9 if seconds is None else seconds
+        save_mp4(frames, path, hold_s=hold, last_hold_s=hold + 1.6)
     else:
         raise ValueError(f"can't write {suffix or 'files without an extension'}: use .gif, .webp or .mp4")
     return frames[0].width

@@ -62,10 +62,21 @@ def test_writes_one_frame_per_year(monkeypatch, tmp_path):
         assert gif.n_frames == 3
 
 
+def test_seconds_sets_year_duration_and_keeps_last_pause(monkeypatch, tmp_path):
+    code, _, out = run(monkeypatch, tmp_path, ["timelapse", "Test Place", "--from", "2024", "--to", "2026", "--seconds", "1.5"])
+    assert code == 0
+    with Image.open(out) as gif:
+        for i, expected in enumerate([1500, 1500, 2900]):
+            gif.seek(i)
+            assert gif.info["duration"] == expected
+
+
 @pytest.mark.parametrize(
     "argv",
     [
         ["timelapse", "x", "--out", "t.png"],  # unknown format
+        ["timelapse", "x", "--seconds", "0"],
+        ["timelapse", "x", "--seconds", "nan"],
         ["timelapse", "x", "--from", "2014"],  # before Sentinel-2
         ["timelapse", "x", "--from", "2024", "--to", "2020"],  # backwards
         ["timelapse", "x", "--sheet", "years.txt"],  # a sheet is a picture
@@ -134,7 +145,7 @@ def test_water_is_measured_only_when_asked_and_reported_on_stderr(monkeypatch, t
 
 def test_a_shrunk_gif_claims_the_3_mb_limit_only_if_it_met_it(monkeypatch, tmp_path, capsys):
     def shrunk_to_400(size_bytes):
-        def save(frames, path):
+        def save(frames, path, *, seconds):
             path.write_bytes(b"\0" * size_bytes)
             return 400
 
