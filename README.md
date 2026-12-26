@@ -152,7 +152,9 @@ earthlapse timelapse --bbox 73.02,18.95,73.12,19.03 --months 1-4  # an exact box
 | `--quiet` | Print only the path of the finished file, for use in scripts. |
 | `--no-cache` | Download everything again and keep no copy. |
 
-The first run downloads about 15 MB per year shown, only the parts of each file under your area, so a ten-year timelapse takes two or three minutes on a home connection. A desert needs about three times as much, because its colour bands are read as well. Everything is cached in `~/.cache/earthlapse`, or in the folder named by `$EARTHLAPSE_CACHE`, so trying another format or width takes seconds. You can delete that folder at any time.
+The first run downloads about 15 MB per year shown, only the parts of each file under your area, so a ten-year timelapse takes two or three minutes on a home connection. A desert needs about three times as much, because its colour bands are read as well. Everything is cached in `~/.cache/earthlapse`, or in the folder named by `$EARTHLAPSE_CACHE`, so trying another format or width takes seconds.
+
+Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes files that match Earthlapse's cache names in its download folders and reports the space freed. It skips symbolic links and leaves the folders in place.
 
 ## Water
 

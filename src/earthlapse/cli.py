@@ -99,6 +99,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--no-cache", action="store_true", help="don't read or write the download cache")
     t.add_argument("--quiet", action="store_true", help="print only the output path")
 
+    cache = commands.add_parser("cache", help="show the download cache folder and size")
+    cache.add_argument("--clear", action="store_true", help="remove cached downloads and report the space freed")
+
     w = commands.add_parser(
         "web",
         help="open a page in your browser: type a place, watch it download, see every year",
@@ -173,6 +176,15 @@ def run_timelapse(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "cache":
+        cache = Cache()
+        try:
+            size = cache.size_bytes(clear=args.clear)
+        except OSError as error:
+            print(f"earthlapse: cannot access cache at {cache.root}: {error}", file=sys.stderr)
+            return 1
+        print(f"{cache.root}: {'Freed ' if args.clear else ''}{size} bytes ({size / 1e6:.1f} MB)")
+        return 0
     if args.command == "mcp":
         from .mcp_server import serve  # imported only here, so the timelapse command starts fast
 

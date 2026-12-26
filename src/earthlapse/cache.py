@@ -8,9 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import stat
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO, Any
 
@@ -37,6 +39,36 @@ class Cache:
 
     def _path(self, kind: str, key: str, suffix: str) -> Path:
         return self.root / kind / f"{key}{suffix}"
+
+    def _entries(self) -> Iterator[Path]:
+        """A shared cache root can contain other files, even inside these folders."""
+        kinds = {".json": ("geocode", "scenes", "months"), ".npz": ("scl", "visual", "water", "colour")}
+        for suffix, folders in kinds.items():
+            for folder in folders:
+                directory = self.root / folder
+                try:
+                    if not stat.S_ISDIR(directory.lstat().st_mode):
+                        continue
+                    for path in directory.iterdir():
+                        if path.suffix == suffix and re.fullmatch("[0-9a-f]{24}", path.stem):
+                            yield path
+                except FileNotFoundError:
+                    continue
+
+    def size_bytes(self, *, clear: bool = False) -> int:
+        """Count cached bytes, optionally removing each entry before counting it."""
+        total = 0
+        for path in self._entries():
+            try:
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode):
+                    continue
+                if clear:
+                    path.unlink()
+                total += info.st_size
+            except FileNotFoundError:
+                continue  # another process cleared it
+        return total
 
     @staticmethod
     def _write(path: Path, write: Callable[[IO[bytes]], object]) -> None:

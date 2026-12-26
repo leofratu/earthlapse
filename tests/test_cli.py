@@ -9,9 +9,54 @@ from PIL import Image
 
 import earthlapse.cli as cli
 import earthlapse.pipeline as pipeline
+from earthlapse.cache import Cache, make_key
 from earthlapse.composite import Composite, Water
 from earthlapse.place import Area, PlaceSearchFailed
 from earthlapse.timelapse import YearFrame
+
+
+def test_cache_in_shared_folder(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "shared"
+    monkeypatch.setenv("EARTHLAPSE_CACHE", str(root))
+    assert cli.main(["cache"]) == 0
+    assert "0 bytes" in capsys.readouterr().out
+    assert not root.exists()
+
+    cache = Cache()
+    key = make_key("test")
+    cache.put_json("months", key, [4, 6])
+    cache.put_array("visual", key, np.zeros((3, 2, 2)))
+    entries = [root / "months" / f"{key}.json", root / "visual" / f"{key}.npz"]
+    size = sum(path.stat().st_size for path in entries)
+    others = [root / "notes", root / "months" / "notes.json", root / "visual" / f"{key}.json",
+              root / "other" / f"{key}.npz"]
+    for path in others:
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("keep")
+
+    assert cli.main(["cache"]) == 0
+    output = capsys.readouterr().out
+    assert str(root) in output and f"{size} bytes" in output
+    assert all(path.exists() for path in entries)
+    assert cli.main(["cache", "--clear"]) == 0
+    assert f"Freed {size} bytes" in capsys.readouterr().out
+    assert not any(path.exists() for path in entries)
+    assert all(path.read_text() == "keep" for path in others)
+    assert cli.main(["cache", "--clear"]) == 0
+    assert "Freed 0 bytes" in capsys.readouterr().out
+
+
+def test_clear_skips_linked_files_and_folders(tmp_path, monkeypatch):
+    monkeypatch.setenv("EARTHLAPSE_CACHE", str(tmp_path))
+    target = tmp_path / f"{make_key('other')}.json"
+    target.write_text("keep")
+    (tmp_path / "months").mkdir()
+    link = tmp_path / "months" / target.name
+    link.symlink_to(target)
+    (tmp_path / "scenes").symlink_to(tmp_path, target_is_directory=True)
+    assert cli.main(["cache", "--clear"]) == 0
+    assert link.is_symlink()
+    assert target.read_text() == "keep"
 
 
 def run(monkeypatch, tmp_path, argv, months=(7, 9), today=date(2027, 1, 15), out=None, quiet=True):
