@@ -409,7 +409,8 @@ def serve(port: int | None = None, browser: bool = True, *,
         try:
             server = Server(PORT if port is None else port, host=host, allowed_host=allowed_host)
         except OSError as error:
-            if port is not None or error.errno != errno.EADDRINUSE:
+            # Windows can reserve the default port without a listener.
+            if port is not None or error.errno not in (errno.EADDRINUSE, errno.EACCES):
                 raise
             server = Server(0, host=host, allowed_host=allowed_host)
     except ValueError as error:

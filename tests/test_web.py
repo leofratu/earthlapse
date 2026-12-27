@@ -1,5 +1,6 @@
 """The page of `earthlapse web`, offline: the place lookup, the catalogue and the downloads are faked."""
 
+import errno
 import html
 import importlib.util
 import inspect
@@ -195,6 +196,25 @@ def test_a_taken_port_falls_back_to_a_free_one_unless_it_was_asked_for(page, mon
     assert "http://127.0.0.1:" in said and f":{taken}/" not in said
     assert web.serve(browser=False, allowed_host="nas.local") == 0
     assert "http://nas.local:" in capsys.readouterr().err
+
+
+def test_windows_reserved_port_falls_back_only_for_the_default(monkeypatch):
+    bind = web.Server.server_bind
+    ports = []
+
+    def reserve_default(server):
+        port = server.server_address[1]
+        ports.append(port)
+        if port == web.PORT:
+            raise PermissionError(errno.EACCES, "Port reserved")
+        bind(server)
+
+    monkeypatch.setattr(web.Server, "server_bind", reserve_default)
+    monkeypatch.setattr(web.Server, "serve_forever", lambda self: None)
+    assert web.serve(port=web.PORT, browser=False) == 2
+    assert ports == [web.PORT]
+    assert web.serve(browser=False) == 0
+    assert ports == [web.PORT, web.PORT, 0]
 
 
 def test_the_command_line_opens_it():
