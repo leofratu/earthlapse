@@ -124,11 +124,13 @@ def build_parser() -> argparse.ArgumentParser:
         "web",
         help="open a page in your browser: type a place, watch it download, see every year",
         description=(
-            "Open earthlapse as a page in your browser. It runs on this computer and answers only this computer. "
+            "Open earthlapse in your browser. By default only this computer can reach it. "
             "Timelapses are saved in ~/earthlapse, or in $EARTHLAPSE_OUT if set."
         ),
     )
     w.add_argument("--port", type=int, help="port to use (default 8765, or any free one if that is taken)")
+    w.add_argument("--host", default="127.0.0.1", help="IPv4 address to listen on (default 127.0.0.1)")
+    w.add_argument("--allowed-host", help="name or IPv4 address used in the browser, without a port (required for network access)")
     w.add_argument("--no-browser", dest="browser", action="store_false", help="only print the address, don't open it")
 
     commands.add_parser(
@@ -215,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "web":
         from .web import serve as serve_web
 
-        return serve_web(args.port, args.browser)
+        return serve_web(args.port, args.browser, host=args.host, allowed_host=args.allowed_host)
     try:
         if args.command == "timelapse":
             return run_timelapse(args)

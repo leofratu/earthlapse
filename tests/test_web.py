@@ -10,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 from pathlib import Path
@@ -24,7 +25,7 @@ from earthlapse.composite import NOT_GROUND
 from earthlapse.place import MATCHES, Area, PlaceNotFound, PlaceSearchFailed
 from earthlapse.render import save_mp4
 
-from web_fixture import AREA
+from web_fixture import AREA, Page
 
 SITE = Path(__file__).parent.parent / "site"
 
@@ -158,6 +159,29 @@ def test_the_same_place_again_never_changes_an_earlier_download(page, monkeypatc
         assert page.ask("GET", f"/{job['place']['file']['url']}")[1] == path.read_bytes()
 
 
+def test_explicit_web_name_limits_requests_to_that_address():
+    with web.Server(0, allowed_host="NAS.local") as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+        thread.start()
+        try:
+            page = Page(server)
+            name = f"nas.local:{server.server_port}"
+            assert server.address == f"http://{name}/"
+            assert page.ask("GET", "/", Host=name, Origin=f"http://{name}")[0].status == 200
+            assert page.ask("GET", "/", Host=name, Origin="http://other.local")[0].status == 403
+            assert page.ask("GET", "/", Host="other.local")[0].status == 403
+            assert page.ask("GET", "/", Host="localhost:" + str(server.server_port))[0].status == 403
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+@pytest.mark.parametrize("name", [None, "", "*", "http://nas", "nas:8765", "nas/path", "nas other"])
+def test_network_binding_needs_an_explicit_name(name, capsys):
+    assert web.serve(0, browser=False, host="0.0.0.0", allowed_host=name) == 2
+    assert "--allowed-host" in capsys.readouterr().err
+
+
 def test_a_taken_port_falls_back_to_a_free_one_unless_it_was_asked_for(page, monkeypatch, capsys):
     taken = page.server.server_port
     assert web.serve(port=taken, browser=False) == 2
@@ -169,11 +193,15 @@ def test_a_taken_port_falls_back_to_a_free_one_unless_it_was_asked_for(page, mon
     assert web.serve(browser=False) == 0
     said = capsys.readouterr().err
     assert "http://127.0.0.1:" in said and f":{taken}/" not in said
+    assert web.serve(browser=False, allowed_host="nas.local") == 0
+    assert "http://nas.local:" in capsys.readouterr().err
 
 
 def test_the_command_line_opens_it():
     args = build_parser().parse_args(["web", "--port", "9000", "--no-browser"])
     assert (args.command, args.port, args.browser) == ("web", 9000, False)
+    args = build_parser().parse_args(["web", "--host", "0.0.0.0", "--allowed-host", "nas.local"])
+    assert (args.host, args.allowed_host) == ("0.0.0.0", "nas.local")
 
 
 def test_every_picture_the_website_lists_is_there():

@@ -1,7 +1,7 @@
 """earthlapse in the browser: `earthlapse web` opens a page that runs on this computer.
 
 The page asks for a place, shows how the download is going, and then every year of the finished
-timelapse, with the saved file to download. It answers this computer only: it listens on 127.0.0.1,
+timelapse, with the saved file to download. It listens on 127.0.0.1 by default
 and turns away requests that another website sent through the visitor's browser.
 
 The same page, with a globe to pick places from, is the project's website. There it reads `places.json`
@@ -11,7 +11,9 @@ writes both. What a visitor searches for there is made in their browser, by site
 
 from __future__ import annotations
 
+import errno
 import io
+import ipaddress
 import json
 import os
 import re
@@ -253,8 +255,20 @@ class Server(ThreadingHTTPServer):
     # On Windows this setting would let a second copy share the first one's port.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, port: int, log: Callable[[str], None] = _log) -> None:
-        super().__init__(("127.0.0.1", port), Handler)
+    def __init__(self, port: int, log: Callable[[str], None] = _log, *,
+                 host: str = "127.0.0.1", allowed_host: str | None = None) -> None:
+        bind = ipaddress.IPv4Address(host)
+        if not bind.is_loopback and not allowed_host:
+            raise ValueError("set --allowed-host to the name or address you will use in your browser")
+        if allowed_host is not None:
+            labels = allowed_host.split(".")
+            if len(allowed_host) > 253 or not all(
+                re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label) for label in labels
+            ):
+                raise ValueError("--allowed-host needs a host name or IPv4 address without a scheme or port")
+        super().__init__((str(bind), port), Handler)
+        self._name = (allowed_host or str(bind)).lower()
+        self._local = bind.is_loopback and allowed_host is None
         self.log = log
         self.jobs: dict[str, Job] = {}
         self._files: dict[Path, tuple] = {}  # which timelapse each file written since the start holds
@@ -264,12 +278,14 @@ class Server(ThreadingHTTPServer):
 
     @property
     def address(self) -> str:
-        return f"http://127.0.0.1:{self.server_port}/"
+        return f"http://{self._name}:{self.server_port}/"
 
     @property
     def names(self) -> set[str]:
         """What this server is called in a request that really comes from its own page."""
-        return {f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"}
+        hosts = {self._name, "localhost"} if self._local else {self._name}
+        names = {f"{name}:{self.server_port}" for name in hosts}
+        return names | hosts if self.server_port == 80 else names
 
     def start(self, order: Order) -> Job:
         job = Job(order)
@@ -337,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
         ours = self.headers.get("Host", "").lower() in self.server.names
         if ours and (origin is None or origin.lower() in {f"http://{name}" for name in self.server.names}):
             return True
-        self._json(403, {"error": "This page answers only the computer it runs on."})
+        self._json(403, {"error": "Use the address printed by earthlapse web."})
         return False
 
     def do_GET(self) -> None:
@@ -387,14 +403,21 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(202, self.server.start(order).state())
 
 
-def serve(port: int | None = None, browser: bool = True) -> int:
+def serve(port: int | None = None, browser: bool = True, *,
+          host: str = "127.0.0.1", allowed_host: str | None = None) -> int:
     try:
-        server = Server(PORT if port is None else port)
+        try:
+            server = Server(PORT if port is None else port, host=host, allowed_host=allowed_host)
+        except OSError as error:
+            if port is not None or error.errno != errno.EADDRINUSE:
+                raise
+            server = Server(0, host=host, allowed_host=allowed_host)
+    except ValueError as error:
+        print(f"earthlapse: {error}", file=sys.stderr)
+        return 2
     except (OSError, OverflowError) as error:  # taken, not allowed, or no port number at all
-        if port is not None:
-            print(f"earthlapse: can't use port {port}: {getattr(error, 'strerror', None) or error}", file=sys.stderr)
-            return 2
-        server = Server(0)  # the usual port is taken, perhaps by another earthlapse: any free one will do
+        print(f"earthlapse: can't use port {PORT if port is None else port} on {host}: {getattr(error, 'strerror', None) or error}", file=sys.stderr)
+        return 2
     _log(f"earthlapse is running at {server.address}")
     _log(f"Timelapses are saved in {output_folder()}. Press Ctrl+C here to stop.")
     if browser:

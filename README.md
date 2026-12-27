@@ -96,6 +96,18 @@ earthlapse web        # or, without installing: uvx earthlapse@latest web
 
 This opens a page on your own computer where you type a place, watch the download, step through the years, drag a line between any two of them, and download the MP4, GIF or WebP.
 
+By default, only this computer can reach the page. To serve it on a trusted
+home network, use the server's IPv4 address and the name you type in your browser.
+For example, if `nas.local` points to `192.168.1.20`, run
+
+```sh
+earthlapse web --host 192.168.1.20 --allowed-host nas.local --port 8765 --no-browser
+```
+
+Open `http://nas.local:8765/`. Use the IP address as `--allowed-host` instead
+if you browse by IP. **There is no login.** Anyone who can reach the server
+can start downloads and see the timelapses. Keep it off the public internet.
+
 ![The page of earthlapse web: a search box, and Navi Mumbai's airport in 2026 above a slider for the years](https://github.com/supremeinferno/earthlapse/raw/main/docs/web.webp)
 
 The page runs on your computer and answers only your computer. Your timelapses stay there too, in `~/earthlapse`. Only the place name goes to OpenStreetMap, and the area to the satellite catalogue. If you know the point, type it as `18.99, 73.07` and nothing is looked up by name. **Use my location** does the same with the spot you are at, rounded to about 100 m, once your browser has asked you. `--port` picks the port, and `--no-browser` only prints the address. Ctrl+C in the terminal stops it.
