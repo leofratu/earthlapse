@@ -113,6 +113,29 @@ can start downloads and see the timelapses. Keep it off the public internet.
 
 The page runs on your computer and answers only your computer. Your timelapses stay there too, in `~/earthlapse`. Only the place name goes to OpenStreetMap, and the area to the satellite catalogue. If you know the point, type it as `18.99, 73.07` and nothing is looked up by name. **Use my location** does the same with the spot you are at, rounded to about 100 m, once your browser has asked you. `--port` picks the port, and `--no-browser` only prints the address. Ctrl+C in the terminal stops it.
 
+### Run the page in Docker
+
+From a checkout of this repository, build the image and open
+`http://localhost:8765/` after the server starts.
+
+```sh
+docker build -t earthlapse .
+docker run --rm -p 127.0.0.1:8765:8765 -v earthlapse:/data earthlapse
+```
+
+The named volume keeps downloaded data in `/data/cache` and finished
+timelapses in `/data/timelapses` when you replace the container. The page
+lists only jobs from the current session.
+
+For a NAS, replace the address and name below with the server's LAN address
+and the name you use in your browser. Keep port 8765 on both sides.
+**There is no login.** Anyone who can reach the server can start downloads
+and see timelapses. Use a trusted network only.
+
+```sh
+docker run --rm -p 192.168.1.20:8765:8765 -v earthlapse:/data earthlapse --allowed-host nas.local
+```
+
 ## On your GitHub profile
 
 A GitHub Action makes the timelapse of your city and puts it at the end of your profile's README. The [website](https://supremeinferno.github.io/earthlapse/) can fill in the file it needs: search for your city there, press **GitHub profile** beside the timelapse and type your username. GitHub opens with the file ready, and you press **Commit changes**.
